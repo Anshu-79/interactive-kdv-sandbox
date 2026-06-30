@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LDG-PINN Interactive Explorer</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="kdv_data.js"></script>
+    <script src="trainer_data.js"></script>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+    <header class="app-header">
+        <svg class="app-header__wave" viewBox="0 0 800 80" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="waveFade" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#22d3ee" stop-opacity="0" />
+                    <stop offset="50%" stop-color="#22d3ee" stop-opacity="0.9" />
+                    <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0" />
+                </linearGradient>
+            </defs>
+            <path d="M -100 50 Q -50 10, 0 50 T 100 50 T 200 50 T 300 50 T 400 50 T 500 50 T 600 50 T 700 50 T 800 50 T 900 50"
+                fill="none" stroke="url(#waveFade)" stroke-width="2">
+                <animateTransform attributeName="transform" type="translate" from="0 0" to="-200 0" dur="6s" repeatCount="indefinite" />
+            </path>
+        </svg>
+        <div class="app-header__content">
+            <h1 class="app-title"><span class="dot"></span>LDG-PINN Framework</h1>
+            <p class="app-subtitle">Interactive KdV Equation Sandbox</p>
+        </div>
+    </header>
+
+    <nav class="app-nav">
+        <button id="tab-sandbox" class="tab-btn active" onclick="switchTab('sandbox')">Wave Sandbox</button>
+        <button id="tab-trainer" class="tab-btn" onclick="switchTab('trainer')">Training Simulator</button>
+    </nav>
+
+    <main>
+
+        <section id="view-sandbox" class="section-stack fade-in">
+
+            <div class="panel controls-panel">
+                <div class="controls-row">
+                    <label class="controls-label">Time Evaluation (t = <span id="time-val">0.0</span>)</label>
+                    <button id="btn-play" class="btn btn-play" onclick="togglePlay()">Play</button>
+                </div>
+                <input type="range" id="time-slider" min="0" max="10" step="0.1" value="0">
+
+                <div class="chip-row">
+                    <label class="chip checked" style="--chip-color:#22d3ee;">
+                        <input type="checkbox" id="chk-ldg" checked>
+                        <span class="swatch"></span><span>LDG-PINN</span>
+                    </label>
+                    <label class="chip checked" style="--chip-color:#fb923c;">
+                        <input type="checkbox" id="chk-quad" checked>
+                        <span class="swatch"></span><span>Quad-PINN</span>
+                    </label>
+                    <label class="chip checked" style="--chip-color:#34d399;">
+                        <input type="checkbox" id="chk-std" checked>
+                        <span class="swatch"></span><span>Standard PINN</span>
+                    </label>
+                    <label class="chip checked" style="--chip-color:#f87171;">
+                        <input type="checkbox" id="chk-v" checked>
+                        <span class="swatch"></span><span>VPINN</span>
+                    </label>
+                    <label class="chip checked" style="--chip-color:#c084fc;">
+                        <input type="checkbox" id="chk-fos" checked>
+                        <span class="swatch"></span><span>FOS-PINN</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="panel plot-panel">
+                <div id="wave-plot"></div>
+            </div>
+
+            <div class="metrics-grid">
+                <div class="panel metric-card" id="metric-card-ldg" data-chk="chk-ldg" style="--chip-color:#22d3ee;">
+                    <div class="metric-eyebrow">LDG-PINN Rel L2</div>
+                    <div class="metric-value" id="metric-l2-ldg">--</div>
+                </div>
+                <div class="panel metric-card" id="metric-card-quad" data-chk="chk-quad" style="--chip-color:#fb923c;">
+                    <div class="metric-eyebrow">Quad-PINN Rel L2</div>
+                    <div class="metric-value" id="metric-l2-quad">--</div>
+                </div>
+                <div class="panel metric-card" id="metric-card-std" data-chk="chk-std" style="--chip-color:#34d399;">
+                    <div class="metric-eyebrow">Standard PINN Rel L2</div>
+                    <div class="metric-value" id="metric-l2-std">--</div>
+                </div>
+                <div class="panel metric-card" id="metric-card-v" data-chk="chk-v" style="--chip-color:#f87171;">
+                    <div class="metric-eyebrow">VPINN Rel L2</div>
+                    <div class="metric-value" id="metric-l2-v">--</div>
+                </div>
+                <div class="panel metric-card" id="metric-card-fos" data-chk="chk-fos" style="--chip-color:#c084fc;">
+                    <div class="metric-eyebrow">FOS-PINN Rel L2</div>
+                    <div class="metric-value" id="metric-l2-fos">--</div>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-trainer" class="section-stack hidden">
+            <div class="panel trainer-panel">
+                <h2 class="trainer-heading">Architecture Configuration</h2>
+
+                <div class="mt-18">
+                    <label class="field-label">Grid Size (K) = <span id="k-val">80</span></label>
+                    <select id="k-slider" onchange="document.getElementById('k-val').innerText = this.value">
+                        <option value="20">20</option>
+                        <option value="40">40</option>
+                        <option value="80" selected>80</option>
+                        <option value="160">160</option>
+                    </select>
+                </div>
+
+                <div class="mt-18">
+                    <label class="field-label">Stop Training at Epoch = <span id="epoch-val">5000</span></label>
+                    <input type="range" id="epoch-slider" min="1" max="50" step="1" value="50"
+                        oninput="document.getElementById('epoch-val').innerText = this.value * 100">
+                </div>
+
+                <div class="field-grid mt-18">
+                    <div>
+                        <label class="field-label">Hidden Layers</label>
+                        <select id="layer-select">
+                            <option>2</option>
+                            <option selected>4</option>
+                            <option>6</option>
+                            <option>8</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label">Layer Width</label>
+                        <select id="width-select">
+                            <option>16</option>
+                            <option selected>32</option>
+                            <option>64</option>
+                            <option>128</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button id="btn-train" class="btn btn-train" onclick="startTraining()">
+                    Start Training Loop
+                </button>
+            </div>
+
+            <div class="trainer-grid">
+                <div class="panel plot-panel short">
+                    <div id="loss-plot"></div>
+                </div>
+                <div class="panel plot-panel short">
+                    <div id="trainer-wave-plot"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
